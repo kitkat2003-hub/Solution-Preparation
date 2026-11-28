@@ -77,8 +77,22 @@ class Tests(unittest.TestCase):
   self.page.evaluate('navigator.serviceWorker.ready');self.page.wait_for_function('!!navigator.serviceWorker.controller');self.fill('samples.0.v',321)
   sw=ROOT/'sw.js';original=sw.read_text()
   try:
-   sw.write_text(original.replace('solutionlab-070','solutionlab-070-test'))
+   sw.write_text(original.replace('solutionlab-0701','solutionlab-0701-test'))
    self.settings();self.page.locator('#checkUpdate').click();self.page.locator('#updateApp').wait_for(timeout=30000)
    self.page.locator('#updateApp').click();self.page.wait_for_function("document.querySelector('[data-path=\"samples.0.v\"]').value==='321' && !document.querySelector('#updateApp')",timeout=30000);self.assertIn('321',self.out())
   finally:sw.write_text(original)
+ def test_security_no_research_requests(self):
+  if self.inline:self.skipTest('Requires HTTP and real CSP')
+  self.page.evaluate('navigator.serviceWorker.ready');self.page.wait_for_function('!!navigator.serviceWorker.controller')
+  requests=[];self.ctx.on('request',lambda r:requests.append((r.method,r.url,r.post_data)))
+  token='REAGLIO_PRIVATE_CANARY_8159';self.fill('materials.0.name',token);self.fill('samples.0.name',token);self.fill('samples.0.v',123);self.page.locator('[data-lib-register="0"]').click();self.page.locator('#libForm button[type="submit"]').click();self.assertIn(token,self.out());self.page.wait_for_timeout(500);self.assertEqual(requests,[])
+ def test_security_csp(self):
+  if self.inline:self.skipTest('Requires HTTP and real CSP')
+  self.page.evaluate("""()=>{window.violations=[];document.addEventListener('securitypolicyviolation',e=>violations.push(e.effectiveDirective));const s=document.createElement('script');s.textContent='window.injected=true';document.body.append(s);}""")
+  self.assertFalse(self.page.evaluate('Boolean(window.injected)'))
+  for url in [self.url+'?canary=PRIVATE','https://example.invalid/PRIVATE']:
+   self.assertTrue(self.page.evaluate('(url)=>fetch(url).then(()=>false,()=>true)',url))
+  self.page.wait_for_function("violations.includes('connect-src') && violations.some(v=>v.startsWith('script-src'))")
+  self.page.evaluate("()=>{const f=document.createElement('form');f.action='https://example.invalid/';document.body.append(f);f.submit()}")
+  self.page.wait_for_function("violations.includes('form-action')")
 if __name__=='__main__':unittest.main(verbosity=2)
