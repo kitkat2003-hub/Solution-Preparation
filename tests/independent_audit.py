@@ -21,6 +21,24 @@ case('insufficient stock',[material(10,10,avail=50,keep=10)],[sample([1],45,'0')
 case('positive addition on zero reference',[material(10,10),material(10,10),material(10,10)],[sample([1,0,0],100,'0',[dict(kind='ratio'),dict(kind='ratio'),dict(kind='mass',rate='10',basis='before',refs=[1])])],dict(reject=True))
 case('aggregate overflow',[material(1,1,avail=1e308)],[sample([1],1e308,'0'),sample([1],1e308,'0')],dict(reject=True))
 case('tiny stock shortage',[material(1,1,avail=0)],[sample([1],1e-10,'0')],dict(error=True))
+# Shared premix B/C, mass ratio A:B=10:2, C added at 20 wt% of B.
+# B/C working concentrations fixed; A working concentration differs by sample.
+for i in range(120):
+ a=rng.randint(20,400); b=rng.randint(20,400); ca=rng.randint(2,20); cb=rng.randint(2,10); cc=rng.randint(2,10); extra=rng.randint(0,50); reserve=rng.randint(0,25)
+ va=[a,b]; vb=[a*ca/5/cb,b*ca*2/5/cb]; vc=[v*cb*.2/cc for v in vb]; need=sum(vb)+sum(vc); frac=sum(vb)/need; made=need+extra
+ ms=[material(ca*2,ca),material(cb*2,cb),material(cc*2,cc)]
+ ts=[sample([10,2,0],v,'0',[dict(kind='ratio'),dict(kind='ratio'),dict(kind='mass',rate='20',basis='before',refs=[1])],pre=[1,2],targets=[str(c),'','']) for v,c in zip(va,[ca,2*ca])]
+ factor=1+reserve/100
+ case('composite'+str(i),ms,ts,dict(volumes=[[x,y,z] for x,y,z in zip(va,vb,vc)],stocks=[(a/2+b)*factor,made*frac/2*factor,made*(1-frac)/2*factor],groups=1),preExtra=str(extra),preExtraMode='volume',reserve=str(reserve))
+# Auto allocation with fixed premix surplus and dilution reserve; B is limiting.
+for i in range(80):
+ cap=rng.randint(100,500); extra=rng.randint(0,40); reserve=rng.randint(0,20); factor=1+reserve/100
+ # A:B:C volume ratio 4:2:1, A basis; B stock is twice working concentration.
+ # two samples: B need = k, C need = k/2; B share of extra = 2/3.
+ k=2*cap/factor-2*extra/3
+ ms=[material(20,10),material(8,4,avail=cap+10,keep=10),material(6,3)]
+ ts=[sample([4,2,1],1,'0',pre=[1,2]) for _ in range(2)]
+ case('auto composite'+str(i),ms,ts,dict(volumes=[[k,k/2,k/4]]*2,stocks=[k*factor,cap,cap/2],groups=1),mode='volume',allocation='auto',preExtra=str(extra),preExtraMode='volume',reserve=str(reserve))
 js=engine+'''\nconst blankRule=()=>({kind:'ratio',rate:'0',basis:'before',refs:[]});const cases=JSON.parse(require('fs').readFileSync(0,'utf8'));let pass=0,fail=[];const near=(a,b)=>Number.isFinite(a)&&Math.abs(a-b)<=1e-9*Math.max(Math.abs(b),1e-12);for(const {name,s,expected:e} of cases){let o;try{o=calculate(s)}catch(x){if(e.reject){pass++;continue}fail.push({name,error:x.message});continue}let ok=!e.reject;if(e.error)ok=ok&&o.errors.length>0;else ok=ok&&!o.errors.length;if(e.volumes)ok=ok&&e.volumes.every((v,i)=>v.every((x,j)=>near(o.samples[i].volumes[j],x)));if(e.stocks)ok=ok&&e.stocks.every((x,j)=>near(o.stocks[j].stock,x));if(e.groups)ok=ok&&o.groups.length===e.groups;if(ok)pass++;else fail.push({name,volumes:o.samples.map(t=>t.volumes),stocks:o.stocks.map(t=>t.stock),errors:o.errors})}console.log(JSON.stringify({total:cases.length,pass,fail},null,2));'''
 result=subprocess.run(['node','-e',js],input=json.dumps(cases),text=True,capture_output=True,check=True);print(result.stdout)
 if json.loads(result.stdout)["fail"]: raise SystemExit(1)
