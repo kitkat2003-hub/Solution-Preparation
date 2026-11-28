@@ -1,5 +1,5 @@
 import os, threading, functools, http.server, pathlib, unittest
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import sync_playwright, expect
 ROOT=pathlib.Path(__file__).resolve().parents[1]
 class Tests(unittest.TestCase):
  @classmethod
@@ -74,12 +74,18 @@ class Tests(unittest.TestCase):
   self.page.evaluate('navigator.serviceWorker.ready');self.page.wait_for_function('!!navigator.serviceWorker.controller');self.ctx.set_offline(True);self.page.reload();self.assertIn('400',self.out());self.fill('samples.0.v',200);self.assertIn('200',self.out());self.settings();self.page.locator('#checkUpdate').click();self.assertIn('オフライン',self.page.locator('#updateStatus').inner_text())
  def test_update(self):
   if self.inline:self.skipTest('Service worker update requires HTTP')
-  self.page.evaluate('navigator.serviceWorker.ready');self.page.wait_for_function('!!navigator.serviceWorker.controller');self.fill('samples.0.v',321)
-  sw=ROOT/'sw.js';original=sw.read_text()
+  self.page.evaluate('navigator.serviceWorker.ready');self.page.wait_for_function('()=>!!navigator.serviceWorker.controller');self.fill('samples.0.v',321)
+  sw=ROOT/'sw.js';original=sw.read_text();old_cache='solutionlab-0811';new_cache=old_cache+'-test'
   try:
-   sw.write_text(original.replace('solutionlab-081','solutionlab-081-test'))
+   self.assertIn(old_cache,original);sw.write_text(original.replace(old_cache,new_cache,1))
    self.settings();self.page.locator('#checkUpdate').click();self.page.locator('#updateApp').wait_for(timeout=30000)
-   self.page.locator('#updateApp').click();self.page.wait_for_function("document.querySelector('[data-path=\"samples.0.v\"]').value==='321' && !document.querySelector('#updateApp')",timeout=30000);self.assertIn('321',self.out())
+   with self.page.expect_navigation(wait_until='load',timeout=30000):
+    self.page.locator('#updateApp').click()
+   expect(self.page.locator('[data-path="samples.0.v"]')).to_have_value('321',timeout=30000)
+   expect(self.page.locator('#updateApp')).to_have_count(0)
+   self.assertIn('321',self.out())
+   self.assertTrue(self.page.evaluate('(name)=>caches.has(name)',new_cache))
+   self.assertFalse(self.page.evaluate('(name)=>caches.has(name)',old_cache))
   finally:sw.write_text(original)
  def test_security_no_research_requests(self):
   if self.inline:self.skipTest('Requires HTTP and real CSP')
