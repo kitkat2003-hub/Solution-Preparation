@@ -10,7 +10,7 @@ class Tests(unittest.TestCase):
  def tearDownClass(cls):
   cls.browser.close();cls.p.stop();cls.server.shutdown();cls.server.server_close()
  def setUp(self):
-  self.ctx=self.browser.new_context(viewport={'width':390,'height':844},is_mobile=True,has_touch=True);self.page=self.ctx.new_page();self.errors=[];self.page.on('pageerror',lambda e:self.errors.append(str(e)));self.inline=os.environ.get('INLINE_TEST')=='1';self.page.set_content((ROOT/'index.html').read_text()) if self.inline else self.page.goto(self.url)
+  self.ctx=self.browser.new_context(viewport={'width':390,'height':844},is_mobile=True,has_touch=True);self.page=self.ctx.new_page();self.errors=[];self.page.on('pageerror',lambda e:self.errors.append(str(e)));self.inline=os.environ.get('INLINE_TEST')=='1';self.page.set_content('<script>const mockStore=new Map();Object.defineProperty(window,"localStorage",{value:{getItem:k=>mockStore.get(k)??null,setItem:(k,v)=>mockStore.set(k,String(v)),removeItem:k=>mockStore.delete(k)}});</script>'+ (ROOT/'index.html').read_text()) if self.inline else self.page.goto(self.url)
  def tearDown(self):
   self.ctx.close();self.assertEqual(self.errors,[])
  def fill(self,path,value):
@@ -60,6 +60,15 @@ class Tests(unittest.TestCase):
   self.fill('samples.0.v',321);self.page.locator('#menuToggle').click();self.page.locator('.navbtn[data-page="home"]').click();self.assertTrue(self.page.locator('#homePage').is_visible());self.page.locator('#homePage [data-page="settings"]').click();self.page.locator('#digits').select_option('2');self.assertEqual(self.page.evaluate('state.digits'),'2');self.page.locator('#menuToggle').click();self.page.locator('.navbtn[data-page="mix"]').click();self.assertEqual(self.page.locator('[data-path="samples.0.v"]').input_value(),'321');self.assertIn('321',self.out());self.assertFalse(self.page.locator('#sidebar').is_visible())
  def test_desktop_navigation(self):
   self.page.set_viewport_size({'width':1200,'height':900});self.page.locator('#sidebar').wait_for();self.page.locator('#menuToggle').click();self.assertFalse(self.page.locator('#sidebar').is_visible());self.page.locator('#menuToggle').click();self.page.locator('.navbtn[data-page="home"]').click();self.assertTrue(self.page.locator('#homePage').is_visible());self.assertTrue(self.page.locator('#sidebar').is_visible())
+ def library_page(self):
+  self.page.locator('#menuToggle').click();self.page.locator('.navbtn[data-page="library"]').click()
+ def test_library_crud_and_import(self):
+  self.library_page();self.page.locator('#libNew').click();self.page.locator('#libName').fill('Test A');self.page.locator('#libStock').fill('20');self.page.locator('#libSolvent').fill('Solvent X');self.page.locator('#libMw').fill('200');self.page.locator('#libCategory').fill('Polymer');self.page.locator('#libFavorite').check();self.page.locator('#libForm button[type="submit"]').click();self.assertIn('Test A',self.page.locator('#libList').inner_text());self.assertEqual(self.page.evaluate("JSON.parse(localStorage.getItem(LIB_KEY))[0].stock"),'20');self.page.locator('#libSearch').fill('missing');self.assertIn('ありません',self.page.locator('#libList').inner_text());self.page.locator('#libSearch').fill('Solvent X');self.page.locator('[data-lib-edit]').click();self.page.locator('#libStock').fill('25');self.page.locator('#libForm button[type="submit"]').click();self.page.locator('#menuToggle').click();self.page.locator('.navbtn[data-page="mix"]').click();self.page.locator('[data-lib-pick="0"]').select_option(index=1);self.assertEqual(self.page.evaluate("[state.materials[0].name,state.materials[0].stock,state.materials[0].target,state.materials[0].mw,state.materials[0].available,state.materials[0].keep,state.materials[0].solvent]"),['Test A','25','25','200','','0','Solvent X']);self.assertTrue(self.page.locator('#copy').is_disabled());self.fill('materials.0.available',500);self.fill('materials.0.keep',50);self.assertIn('450',self.page.locator('[data-available-note="0"]').inner_text());self.assertFalse(self.page.locator('#copy').is_disabled());self.library_page();self.page.on('dialog',lambda d:d.accept());self.page.locator('[data-lib-delete]').click();self.assertEqual(self.page.evaluate('library.length'),0);self.assertEqual(self.page.evaluate('state.materials[0].name'),'Test A')
+ def test_library_register_from_material(self):
+  self.fill('materials.0.name','Direct A');self.fill('materials.0.solvent','Solvent Y');self.page.locator('[data-lib-register="0"]').click();self.assertEqual(self.page.locator('#libName').input_value(),'Direct A');self.assertEqual(self.page.locator('#libSolvent').input_value(),'Solvent Y');self.page.locator('#libForm button[type="submit"]').click();self.assertTrue(self.page.locator('#mixPage').is_visible());self.assertEqual(self.page.evaluate('state.materials[0].available'),'500');self.assertEqual(self.page.evaluate('library[0].name'),'Direct A');self.assertFalse(self.page.evaluate("'available' in library[0]"));self.assertEqual(self.page.locator('[data-lib-pick="0"] option').count(),2)
+ def test_library_persistence(self):
+  if self.inline:self.skipTest('Real browser storage reload requires HTTP')
+  self.library_page();self.page.locator('#libNew').click();self.page.locator('#libName').fill('Persistent A');self.page.locator('#libForm button[type="submit"]').click();self.page.reload();self.library_page();self.assertIn('Persistent A',self.page.locator('#libList').inner_text())
  def test_offline(self):
   if self.inline:self.skipTest('URL navigation blocked; service worker test requires HTTP')
   self.page.evaluate('navigator.serviceWorker.ready');self.page.wait_for_function('!!navigator.serviceWorker.controller');self.ctx.set_offline(True);self.page.reload();self.assertIn('400',self.out());self.fill('samples.0.v',200);self.assertIn('200',self.out());self.settings();self.page.locator('#checkUpdate').click();self.assertIn('オフライン',self.page.locator('#updateStatus').inner_text())
@@ -68,7 +77,7 @@ class Tests(unittest.TestCase):
   self.page.evaluate('navigator.serviceWorker.ready');self.page.wait_for_function('!!navigator.serviceWorker.controller');self.fill('samples.0.v',321)
   sw=ROOT/'sw.js';original=sw.read_text()
   try:
-   sw.write_text(original.replace('solutionlab-060','solutionlab-060-test'))
+   sw.write_text(original.replace('solutionlab-070','solutionlab-070-test'))
    self.settings();self.page.locator('#checkUpdate').click();self.page.locator('#updateApp').wait_for(timeout=30000)
    self.page.locator('#updateApp').click();self.page.wait_for_function("document.querySelector('[data-path=\"samples.0.v\"]').value==='321' && !document.querySelector('#updateApp')",timeout=30000);self.assertIn('321',self.out())
   finally:sw.write_text(original)
