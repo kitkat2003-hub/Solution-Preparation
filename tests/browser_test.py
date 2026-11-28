@@ -40,6 +40,11 @@ class Tests(unittest.TestCase):
   self.fill('materials.0.stock',30);self.page.get_by_text('計算式・計算根拠を見る',exact=True).click()
   details=self.page.locator('#results details').inner_text();self.assertIn('133.33',details);self.assertIn('266.67',details);self.assertNotRegex(details,r'\d+\.\d{3,}');self.assertIn('丸め前',details)
   self.assertIn('133.3',self.page.locator('#results table').first.inner_text());self.assertTrue(self.page.evaluate("Math.abs(output.prep[0].stock-400/3)<1e-10"))
+ def test_batch_ui(self):
+  self.fill('materials.0.stock',30);self.fill('materials.0.available',2000);self.add();self.fill('samples.0.ratios.0',200);self.fill('samples.0.ratios.1',3)
+  self.page.locator('#batchPanel summary').click();self.page.locator('[data-axis="0"][data-key="values"]').fill('10,20,30');self.page.locator('#batchAddAxis').click();self.page.locator('[data-axis="1"][data-key="values"]').fill('200:3,80:3');self.assertIn('6 試料',self.page.locator('#batchPreview').inner_text());self.page.locator('#batchCombine').select_option('pair');self.assertTrue(self.page.locator('#batchApply').is_disabled());self.page.locator('#batchCombine').select_option('all');self.page.locator('#batchApply').click();self.assertEqual(self.page.locator('#samples > .item').count(),6);self.assertEqual(self.page.evaluate('state.samples[5].targets[0]'),'30');self.assertEqual(self.page.evaluate('state.samples[5].ratios[0]'),'80');self.assertFalse(self.page.locator('#copy').is_disabled())
+ def test_batch_engine(self):
+  self.assertTrue(self.page.evaluate("""()=>{let s=initial();s.materials.push({name:'B',stock:'4',target:'4',available:'500'});s.samples[0].ratios=['1','0'];s.samples[0].targets=['',''];s.samples[0].rules=[blankRule(),{kind:'mass',rate:'0.5',basis:'before',refs:[0]}];s.samples[0].pre=[];let a=[{kind:'addition',material:'1',values:'0,0.5,1'}];let r=makeBatch(s,0,a,'all','append');if(r.length!==3||r[0].sample.rules[1].rate!=='0'||r[2].sample.rules[1].rate!=='1'||s.samples[0].rules[1].rate!=='0.5')return false;r[0].sample.rules[1].refs.push(1);if(r[1].sample.rules[1].refs.length!==1)return false;try{makeBatch(s,0,[{kind:'concentration',material:'0',values:'99'}],'all','replace');return false}catch(e){}return true}"""))
  def test_offline(self):
   if self.inline:self.skipTest('URL navigation blocked; service worker test requires HTTP')
   self.page.evaluate('navigator.serviceWorker.ready');self.page.wait_for_function('!!navigator.serviceWorker.controller');self.ctx.set_offline(True);self.page.reload();self.assertIn('400',self.out());self.fill('samples.0.v',200);self.assertIn('200',self.out());self.page.locator('#checkUpdate').click();self.assertIn('オフライン',self.page.locator('#updateStatus').inner_text())
@@ -48,7 +53,7 @@ class Tests(unittest.TestCase):
   self.page.evaluate('navigator.serviceWorker.ready');self.page.wait_for_function('!!navigator.serviceWorker.controller');self.fill('samples.0.v',321)
   sw=ROOT/'sw.js';original=sw.read_text()
   try:
-   sw.write_text(original.replace('solutionlab-0501','solutionlab-0501-test'))
+   sw.write_text(original.replace('solutionlab-051','solutionlab-051-test'))
    self.page.locator('#checkUpdate').click();self.page.locator('#updateApp').wait_for(timeout=30000)
    self.page.locator('#updateApp').click();self.page.wait_for_function("document.querySelector('[data-path=\"samples.0.v\"]').value==='321' && !document.querySelector('#updateApp')",timeout=30000);self.assertIn('321',self.out())
   finally:sw.write_text(original)
