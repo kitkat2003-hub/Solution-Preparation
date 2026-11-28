@@ -77,7 +77,7 @@ class Tests(unittest.TestCase):
   self.page.evaluate('navigator.serviceWorker.ready');self.page.wait_for_function('!!navigator.serviceWorker.controller');self.fill('samples.0.v',321)
   sw=ROOT/'sw.js';original=sw.read_text()
   try:
-   sw.write_text(original.replace('solutionlab-071','solutionlab-071-test'))
+   sw.write_text(original.replace('solutionlab-080','solutionlab-080-test'))
    self.settings();self.page.locator('#checkUpdate').click();self.page.locator('#updateApp').wait_for(timeout=30000)
    self.page.locator('#updateApp').click();self.page.wait_for_function("document.querySelector('[data-path=\"samples.0.v\"]').value==='321' && !document.querySelector('#updateApp')",timeout=30000);self.assertIn('321',self.out())
   finally:sw.write_text(original)
@@ -102,4 +102,14 @@ class Tests(unittest.TestCase):
   if self.inline:self.skipTest('Requires HTTP and real browser storage')
   self.page.evaluate('navigator.serviceWorker.ready');self.page.wait_for_function('!!navigator.serviceWorker.controller');requests=[];self.ctx.on('request',lambda r:requests.append((r.method,r.url,r.post_data)))
   self.fill('materials.0.name','PRIVATE_TEMPLATE_CANARY');self.page.locator('#tplQuickSave').click();self.page.locator('#tplName').fill('PRIVATE_TEMPLATE_CANARY');self.page.locator('#tplForm button[type="submit"]').click();self.page.locator('#tplSearch').fill('PRIVATE_TEMPLATE_CANARY');self.page.on('dialog',lambda d:d.accept());self.page.locator('[data-tpl-action="load"]').click();self.page.wait_for_timeout(500);self.assertEqual(requests,[]);self.page.reload();self.page.locator('#menuToggle').click();self.page.locator('.navbtn[data-page="templates"]').click();self.assertIn('PRIVATE_TEMPLATE_CANARY',self.page.locator('#tplList').inner_text())
+ def test_ui_folding_and_navigation(self):
+  self.fill('materials.0.name','Material long name'); self.fill('samples.0.v',321)
+  self.page.locator('[data-fold="materials:0"]').click();self.assertFalse(self.page.locator('[data-path="materials.0.stock"]').is_visible());self.assertIn('Material long name',self.page.locator('#materials .itemHead').inner_text())
+  self.page.locator('[data-fold-all="materials"][data-open="1"]').click();self.assertTrue(self.page.locator('[data-path="materials.0.stock"]').is_visible());self.page.locator('[data-jump="samplesSection"]').click();self.assertEqual(self.page.locator('[data-path="samples.0.v"]').input_value(),'321');self.assertIn('321',self.out())
+ def test_ui_portrait_and_cards(self):
+  self.fill('materials.0.available',2000);self.fill('samples.0.name','Sample 200:3 - long name');self.page.locator('#addSample').click();self.fill('samples.1.name','Sample 80:3 - long name');self.page.locator('#toggle').click();self.page.locator('#viewCards').click()
+  for w in (320,375,390,430):
+   self.page.set_viewport_size({'width':w,'height':844});self.assertTrue(self.page.locator('.mixCards').is_visible());self.assertEqual(self.page.locator('.sampleResult h3').first.inner_text(),'Sample 200:3 - long name');self.assertEqual(self.page.locator('.sampleResult h3').first.evaluate('e=>getComputedStyle(e).whiteSpace'),'nowrap');self.assertLessEqual(self.page.evaluate('document.documentElement.scrollWidth'),w+1)
+   self.page.locator('#viewTable').click();self.assertTrue(self.page.locator('.mixTable').is_visible());self.assertTrue(self.page.locator('.mixTable th').nth(1).evaluate('e=>getComputedStyle(e).whiteSpace=== "nowrap"'));self.assertTrue(self.page.locator('.mixTable .scroll').evaluate('e=>e.scrollWidth>e.clientWidth'));self.assertEqual(self.page.locator('.mixTable th').first.evaluate('e=>getComputedStyle(e).position'),'sticky');self.assertLessEqual(self.page.evaluate('document.documentElement.scrollWidth'),w+1);self.page.locator('#viewCards').click()
+  self.page.locator('[data-done="0"]').check();self.assertIn('1 / 2',self.page.locator('#mixProgress').inner_text());self.page.locator('#toggle').click();self.fill('samples.0.v',300);self.page.locator('#toggle').click();self.assertFalse(self.page.locator('[data-done="0"]').is_checked())
 if __name__=='__main__':unittest.main(verbosity=2)
