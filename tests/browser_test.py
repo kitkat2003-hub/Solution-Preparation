@@ -1,0 +1,45 @@
+import os, threading, functools, http.server, pathlib, unittest
+from playwright.sync_api import sync_playwright
+ROOT=pathlib.Path(__file__).resolve().parents[1]
+class Tests(unittest.TestCase):
+ @classmethod
+ def setUpClass(cls):
+  cls.server=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(http.server.SimpleHTTPRequestHandler,directory=str(ROOT)))
+  threading.Thread(target=cls.server.serve_forever,daemon=True).start(); cls.url=f'http://127.0.0.1:{cls.server.server_port}/'; cls.p=sync_playwright().start(); cls.browser=cls.p.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH') or None,args=['--no-sandbox'])
+ @classmethod
+ def tearDownClass(cls):
+  cls.browser.close();cls.p.stop();cls.server.shutdown();cls.server.server_close()
+ def setUp(self):
+  self.ctx=self.browser.new_context(viewport={'width':390,'height':844},is_mobile=True,has_touch=True);self.page=self.ctx.new_page();self.errors=[];self.page.on('pageerror',lambda e:self.errors.append(str(e)));self.inline=os.environ.get('INLINE_TEST')=='1';self.page.set_content((ROOT/'index.html').read_text()) if self.inline else self.page.goto(self.url)
+ def tearDown(self):
+  self.ctx.close();self.assertEqual(self.errors,[])
+ def fill(self,path,value):
+  self.page.locator(f'[data-path="{path}"]').fill(str(value))
+ def select(self,path,value):
+  self.page.locator(f'[data-path="{path}"]').select_option(value)
+ def out(self):
+  return self.page.locator('#results').inner_text()
+ def add(self):
+  self.page.locator('#addMaterial').click();i=self.page.locator('#materials > .item').count()-1;self.fill(f'materials.{i}.available',500);return i
+ def test_initial_and_mobile(self):
+  self.assertIn('400',self.out());self.page.locator('#toggle').click();self.assertFalse(self.page.locator('#editor').is_visible());self.assertIn('400',self.out());self.page.locator('#toggle').click();self.page.locator('#addSample').click();self.assertIn('試料2',self.out());self.assertIn('不足',self.out());self.assertTrue(self.page.locator('#copy').is_disabled())
+ def test_mass_and_dilution(self):
+  self.add();self.fill('materials.0.stock',30);self.fill('samples.0.ratios.0',200);self.fill('samples.0.ratios.1',3);self.fill('materials.1.stock',4);self.fill('materials.1.target',4);self.assertIn('15',self.out());self.assertIn('133.3',self.out());self.assertIn('266.7',self.out());self.assertEqual(self.page.locator('#results table').nth(1).locator('tr').nth(2).locator('td').nth(1).inner_text(),'15');self.assertFalse(self.page.locator('#copy').is_disabled());
+  if not self.inline:self.page.reload();self.assertIn('15',self.out())
+ def test_addition(self):
+  self.add();self.page.locator('#samples details').filter(has_text='添加率・使用量を個別に指定').first.locator('summary').first.click();self.select('samples.0.rules.1.kind','mass');self.page.locator('[data-ref="0:1:0"]').check();self.fill('samples.0.rules.1.rate',20);self.assertIn('80',self.out());self.select('samples.0.rules.1.basis','after');self.assertIn('100',self.out());self.fill('materials.0.name','Base');self.assertIn('Base',self.out());self.fill('samples.0.rules.1.rate',100);self.assertIn('100%未満',self.out());self.assertTrue(self.page.locator('#csv').is_disabled())
+ def test_engine(self):
+  self.assertTrue(self.page.evaluate('''()=>{const near=(a,b)=>Math.abs(a-b)<1e-8;let s=initial();s.materials=[{name:'A',stock:'30',target:'10',available:'1000',mw:'100'},{name:'B',stock:'4',target:'4',available:'1000',mw:'200'},{name:'C',stock:'4',target:'4',available:'1000',mw:'100'}];s.samples=[{name:'1',basis:'0',v:'400',ratios:['200','3','1'],targets:['','',''],pre:[1,2]},{name:'2',basis:'0',v:'400',ratios:['200','3','1'],targets:['20','',''],pre:[1,2]}];s.preExtra='20';s.preExtraMode='volume';let o=calculate(s);if(o.groups.length!==1||!near(o.groups[0].made,80)||!near(o.stocks[0].stock,400))return false;s.samples=[{name:'1',basis:'total',v:'500',ratios:['1','1','0'],targets:['','',''],pre:[]}];s.mode='volume';o=calculate(s);if(!near(o.samples[0].volumes[0],250))return false;s.mode='mol';o=calculate(s);if(!near(o.samples[0].volumes[0],500/6))return false;s.mode='mass';s.samples[0].basis='0';s.samples[0].v='400';s.samples[0].rules=[blankRule(),{kind:'mol',rate:'20',basis:'before',refs:[0]},{kind:'direct',rate:'5',refs:[]}];o=calculate(s);return near(o.samples[0].volumes[1],400)&&near(o.samples[0].volumes[2],5)}'''))
+ def test_offline(self):
+  if self.inline:self.skipTest('URL navigation blocked; service worker test requires HTTP')
+  self.page.evaluate('navigator.serviceWorker.ready');self.page.wait_for_function('!!navigator.serviceWorker.controller');self.ctx.set_offline(True);self.page.reload();self.assertIn('400',self.out());self.fill('samples.0.v',200);self.assertIn('200',self.out());self.page.locator('#checkUpdate').click();self.assertIn('オフライン',self.page.locator('#updateStatus').inner_text())
+ def test_update(self):
+  if self.inline:self.skipTest('Service worker update requires HTTP')
+  self.page.evaluate('navigator.serviceWorker.ready');self.page.wait_for_function('!!navigator.serviceWorker.controller');self.fill('samples.0.v',321)
+  sw=ROOT/'sw.js';original=sw.read_text()
+  try:
+   sw.write_text(original.replace('solutionlab-042','solutionlab-042-test'))
+   self.page.locator('#checkUpdate').click();self.page.locator('#updateApp').wait_for(timeout=30000)
+   self.page.locator('#updateApp').click();self.page.wait_for_function("document.querySelector('[data-path=\"samples.0.v\"]').value==='321' && !document.querySelector('#updateApp')",timeout=30000);self.assertIn('321',self.out())
+  finally:sw.write_text(original)
+if __name__=='__main__':unittest.main(verbosity=2)
