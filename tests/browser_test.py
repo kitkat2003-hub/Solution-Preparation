@@ -45,6 +45,15 @@ class Tests(unittest.TestCase):
   self.page.locator('#batchPanel summary').click();self.page.locator('[data-axis="0"][data-key="values"]').fill('10,20,30');self.page.locator('#batchAddAxis').click();self.page.locator('[data-axis="1"][data-key="values"]').fill('200:3,80:3');self.assertIn('6 試料',self.page.locator('#batchPreview').inner_text());self.page.locator('#batchCombine').select_option('pair');self.assertTrue(self.page.locator('#batchApply').is_disabled());self.page.locator('#batchCombine').select_option('all');self.page.locator('#batchApply').click();self.assertEqual(self.page.locator('#samples > .item').count(),6);self.assertEqual(self.page.evaluate('state.samples[5].targets[0]'),'30');self.assertEqual(self.page.evaluate('state.samples[5].ratios[0]'),'80');self.assertFalse(self.page.locator('#copy').is_disabled())
  def test_batch_engine(self):
   self.assertTrue(self.page.evaluate("""()=>{let s=initial();s.materials.push({name:'B',stock:'4',target:'4',available:'500'});s.samples[0].ratios=['1','0'];s.samples[0].targets=['',''];s.samples[0].rules=[blankRule(),{kind:'mass',rate:'0.5',basis:'before',refs:[0]}];s.samples[0].pre=[];let a=[{kind:'addition',material:'1',values:'0,0.5,1'}];let r=makeBatch(s,0,a,'all','append');if(r.length!==3||r[0].sample.rules[1].rate!=='0'||r[2].sample.rules[1].rate!=='1'||s.samples[0].rules[1].rate!=='0.5')return false;r[0].sample.rules[1].refs.push(1);if(r[1].sample.rules[1].refs.length!==1)return false;try{makeBatch(s,0,[{kind:'concentration',material:'0',values:'99'}],'all','replace');return false}catch(e){}return true}"""))
+ def test_batch_selected_ratio_ui(self):
+  for _ in range(4):self.add()
+  self.fill('samples.0.ratios.0',200);self.fill('samples.0.ratios.1',3);self.fill('materials.0.available',3000)
+  self.page.locator('#batchPanel summary').click();self.page.locator('[data-axis="0"][data-key="kind"]').select_option('ratio')
+  self.assertEqual(self.page.locator('[data-ratio-axis="0"]:checked').count(),2)
+  values=self.page.locator('[data-axis="0"][data-key="values"]');values.fill('200:3,80:3,40:3');self.assertIn('3 試料',self.page.locator('#batchPreview').inner_text());self.assertFalse(self.page.locator('#batchApply').is_disabled())
+  self.page.locator('[data-ratio-material="2"]').check();self.assertEqual(values.input_value(),'');values.fill('200:3');self.assertTrue(self.page.locator('#batchApply').is_disabled());self.page.locator('[data-ratio-material="2"]').uncheck();values.fill('200:3,80:3,40:3');self.page.locator('#batchApply').click();self.assertEqual(self.page.evaluate('state.samples.map(t=>t.ratios)'),[['200','3','0','0','0'],['80','3','0','0','0'],['40','3','0','0','0']]);self.assertFalse(self.page.locator('#copy').is_disabled())
+ def test_batch_selected_ratio_engine(self):
+  self.assertTrue(self.page.evaluate("""()=>{let s=initial();s.materials=[0,1,2,3,4].map(j=>({name:'M'+j,stock:'10',target:'10',available:'5000',mw:'100'}));let t=s.samples[0];t.ratios=['200','3','1','0','0'];t.targets=['','','','',''];t.rules=s.materials.map(()=>blankRule());t.rules[4]={kind:'mass',rate:'0.5',basis:'before',refs:[0]};for(const mode of ['mass','volume','mol']){s.mode=mode;let a={kind:'ratio',ratioMaterials:[0,1],values:'80:3,40:3'};let r=makeBatch(s,0,[a],'all','replace');if(r.length!==2||r[0].sample.ratios.join(':')!=='80:3:1:0:0'||r[1].sample.rules[4].rate!=='0.5'||t.ratios[0]!=='200')return false;let d=makeBatch(s,0,[{kind:'ratio',values:'80:3:1'}],'all','replace');if(d[0].sample.ratios.join(':')!=='80:3:1:0:0')return false;}return true}"""))
  def test_offline(self):
   if self.inline:self.skipTest('URL navigation blocked; service worker test requires HTTP')
   self.page.evaluate('navigator.serviceWorker.ready');self.page.wait_for_function('!!navigator.serviceWorker.controller');self.ctx.set_offline(True);self.page.reload();self.assertIn('400',self.out());self.fill('samples.0.v',200);self.assertIn('200',self.out());self.page.locator('#checkUpdate').click();self.assertIn('オフライン',self.page.locator('#updateStatus').inner_text())
@@ -53,7 +62,7 @@ class Tests(unittest.TestCase):
   self.page.evaluate('navigator.serviceWorker.ready');self.page.wait_for_function('!!navigator.serviceWorker.controller');self.fill('samples.0.v',321)
   sw=ROOT/'sw.js';original=sw.read_text()
   try:
-   sw.write_text(original.replace('solutionlab-051','solutionlab-051-test'))
+   sw.write_text(original.replace('solutionlab-0511','solutionlab-0511-test'))
    self.page.locator('#checkUpdate').click();self.page.locator('#updateApp').wait_for(timeout=30000)
    self.page.locator('#updateApp').click();self.page.wait_for_function("document.querySelector('[data-path=\"samples.0.v\"]').value==='321' && !document.querySelector('#updateApp')",timeout=30000);self.assertIn('321',self.out())
   finally:sw.write_text(original)
