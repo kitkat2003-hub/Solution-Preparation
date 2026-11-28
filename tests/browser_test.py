@@ -22,7 +22,7 @@ class Tests(unittest.TestCase):
  def add(self):
   self.page.locator('#addMaterial').click();i=self.page.locator('#materials > .item').count()-1;self.fill(f'materials.{i}.available',500);return i
  def test_release_and_guide_0901(self):
-  self.assertTrue(self.page.locator('#releaseNotice').is_visible());self.page.locator('#releaseDetails').click();self.assertTrue(self.page.locator('#releasesPage').is_visible());self.assertIn('Ver. 0.9.0.2',self.page.locator('#releasesPage').inner_text());self.assertEqual(self.page.evaluate("localStorage.getItem('reaglio.releaseSeen.v1')"),'0.9.2.1');self.page.evaluate('initReleaseNotice()');self.assertFalse(self.page.locator('#releaseNotice').is_visible());self.page.locator('#menuToggle').click();self.page.locator('.navbtn[data-page=learn]').click();self.assertIn('研究支援アプリケーションである',self.page.locator('#learnPage').inner_text());self.assertIn('溶質の質量は変わらない',self.page.locator('#learnPage').inner_text());self.assertEqual(self.page.locator('#sidebar .navlabel').first.evaluate('e=>getComputedStyle(e).fontSize'),'13px');self.page.locator('#menuToggle').click();self.page.locator('.navbtn[data-page=mix]').click();self.page.locator('#reportQuickOpen').click();self.page.locator('#pdfHelp summary').click();self.assertIn('iPhone',self.page.locator('#pdfHelp').inner_text())
+  self.assertTrue(self.page.locator('#releaseNotice').is_visible());self.page.locator('#releaseDetails').click();self.assertTrue(self.page.locator('#releasesPage').is_visible());self.assertIn('Ver. 0.9.0.2',self.page.locator('#releasesPage').inner_text());self.assertEqual(self.page.evaluate("localStorage.getItem('reaglio.releaseSeen.v1')"),'0.9.3');self.page.evaluate('initReleaseNotice()');self.assertFalse(self.page.locator('#releaseNotice').is_visible());self.page.locator('#menuToggle').click();self.page.locator('.navbtn[data-page=learn]').click();self.assertIn('研究支援アプリケーションである',self.page.locator('#learnPage').inner_text());self.assertIn('溶質の質量は変わらない',self.page.locator('#learnPage').inner_text());self.assertEqual(self.page.locator('#sidebar .navlabel').first.evaluate('e=>getComputedStyle(e).fontSize'),'13px');self.page.locator('#menuToggle').click();self.page.locator('.navbtn[data-page=mix]').click();self.page.locator('#reportQuickOpen').click();self.page.locator('#pdfHelp summary').click();self.assertIn('iPhone',self.page.locator('#pdfHelp').inner_text())
  def test_report_layout_and_reserve_0903(self):
   self.assertIn('今回の調製に使用せず残しておく母液量',self.page.locator('.reserveHelp').first.inner_text())
   self.page.locator('#reportQuickOpen').click()
@@ -175,6 +175,12 @@ class Tests(unittest.TestCase):
   txt=info.value;self.assertTrue(txt.suggested_filename.endswith('.txt'));self.assertIn('Synthetic export',txt.path().read_text());self.assertIn('=SYNTHETIC_DOWNLOAD',txt.path().read_text())
  def test_zero_reference_and_tiny_stock(self):
   self.assertTrue(self.page.evaluate("""()=>{let s=initial();s.materials=[0,1,2].map(j=>({name:'M'+j,stock:'10',target:'10',available:'1000'}));s.samples=[{name:'S',basis:'0',v:'100',ratios:['1','0','0'],targets:['','',''],pre:[],rules:[blankRule(),blankRule(),{kind:'mass',rate:'10',basis:'before',refs:[1]}]}];try{calculate(s);return false}catch(e){if(!e.message.includes('基準材料の使用量が0'))return false} s.samples[0].rules[2].rate='0';if(calculate(s).errors.length)return false; s=initial();s.materials[0].available='0';s.samples[0].v='1e-10';return calculate(s).errors.length===1}"""))
+ def test_csv_safety_093(self):
+  for value in ['=1+1','＋1+1','＠SUM(A1)','－1+2','＝1+1','\x00=1+1','\u200b=1+1','\tplain','\nplain','  -1+2']:
+   self.assertEqual(self.page.evaluate("v=>csvCell(v).charCodeAt(1)",value),39,value)
+  for value in ['-12.5','+1e-3','normal','A,B','A"B']:
+   self.assertNotEqual(self.page.evaluate("v=>csvCell(v).charCodeAt(1)",value),39,value)
+  self.assertEqual(self.page.evaluate("v=>esc(v)","<&>\"'"),"&lt;&amp;&gt;&quot;&#39;")
 if __name__=='__main__':
  subprocess.run([sys.executable, str(ROOT/'tests'/'independent_audit.py')], check=True)
  unittest.main(verbosity=2)
