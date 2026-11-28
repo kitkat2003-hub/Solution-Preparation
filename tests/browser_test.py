@@ -77,7 +77,7 @@ class Tests(unittest.TestCase):
   self.page.evaluate('navigator.serviceWorker.ready');self.page.wait_for_function('!!navigator.serviceWorker.controller');self.fill('samples.0.v',321)
   sw=ROOT/'sw.js';original=sw.read_text()
   try:
-   sw.write_text(original.replace('solutionlab-0701','solutionlab-0701-test'))
+   sw.write_text(original.replace('solutionlab-071','solutionlab-071-test'))
    self.settings();self.page.locator('#checkUpdate').click();self.page.locator('#updateApp').wait_for(timeout=30000)
    self.page.locator('#updateApp').click();self.page.wait_for_function("document.querySelector('[data-path=\"samples.0.v\"]').value==='321' && !document.querySelector('#updateApp')",timeout=30000);self.assertIn('321',self.out())
   finally:sw.write_text(original)
@@ -95,4 +95,11 @@ class Tests(unittest.TestCase):
   self.page.wait_for_function("violations.includes('connect-src') && violations.some(v=>v.startsWith('script-src'))")
   self.page.evaluate("()=>{const f=document.createElement('form');f.action='https://example.invalid/';document.body.append(f);f.submit()}")
   self.page.wait_for_function("violations.includes('form-action')")
+ def test_template_ui(self):
+  self.fill('materials.0.name','CANARY_TEMPLATE_A');self.fill('materials.0.available',800);self.fill('materials.0.keep',100);self.fill('samples.0.v',321)
+  self.page.locator('#tplQuickSave').click();self.page.locator('#tplName').fill('Template A');self.page.locator('#tplNote').fill('Note A');self.page.locator('#tplFavorite').check();self.page.locator('#tplForm button[type="submit"]').click();self.assertIn('Template A',self.page.locator('#tplList').inner_text());self.page.locator('#tplSearch').fill('CANARY_TEMPLATE_A');self.assertIn('Template A',self.page.locator('#tplList').inner_text());self.page.locator('[data-tpl-action="edit"]').click();self.page.locator('#tplName').fill('Renamed');self.page.locator('#tplForm button[type="submit"]').click();self.assertIn('Renamed',self.page.locator('#tplList').inner_text());self.page.locator('[data-tpl-action="duplicate"]').click();self.assertEqual(self.page.evaluate('templates.length'),2);self.page.on('dialog',lambda d:d.accept());self.page.locator('[data-tpl-action="delete"]').last.click();self.assertEqual(self.page.evaluate('templates.length'),1);self.page.locator('[data-tpl-action="load"]').click();self.assertTrue(self.page.locator('#mixPage').is_visible());self.assertEqual(self.page.evaluate('[state.materials[0].available,state.materials[0].keep,state.samples[0].v]'),['','0','321']);self.assertTrue(self.page.locator('#copy').is_disabled())
+ def test_template_persistence_and_network(self):
+  if self.inline:self.skipTest('Requires HTTP and real browser storage')
+  self.page.evaluate('navigator.serviceWorker.ready');self.page.wait_for_function('!!navigator.serviceWorker.controller');requests=[];self.ctx.on('request',lambda r:requests.append((r.method,r.url,r.post_data)))
+  self.fill('materials.0.name','PRIVATE_TEMPLATE_CANARY');self.page.locator('#tplQuickSave').click();self.page.locator('#tplName').fill('PRIVATE_TEMPLATE_CANARY');self.page.locator('#tplForm button[type="submit"]').click();self.page.locator('#tplSearch').fill('PRIVATE_TEMPLATE_CANARY');self.page.on('dialog',lambda d:d.accept());self.page.locator('[data-tpl-action="load"]').click();self.page.wait_for_timeout(500);self.assertEqual(requests,[]);self.page.reload();self.page.locator('#menuToggle').click();self.page.locator('.navbtn[data-page="templates"]').click();self.assertIn('PRIVATE_TEMPLATE_CANARY',self.page.locator('#tplList').inner_text())
 if __name__=='__main__':unittest.main(verbosity=2)
