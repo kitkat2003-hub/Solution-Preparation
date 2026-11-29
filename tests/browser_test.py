@@ -22,7 +22,19 @@ class Tests(unittest.TestCase):
  def add(self):
   self.page.locator('#addMaterial').click();i=self.page.locator('#materials > .item').count()-1;self.fill(f'materials.{i}.available',500);return i
  def test_release_and_guide_0901(self):
-  self.assertTrue(self.page.locator('#releaseNotice').is_visible());self.page.locator('#releaseDetails').click();self.assertTrue(self.page.locator('#releasesPage').is_visible());self.assertEqual(self.page.locator('#releasesPage .releaseEntry').count(),2);self.assertIn('Ver. 1.0.0.1',self.page.locator('#releasesPage').inner_text());self.assertNotIn('Ver. 0.',self.page.locator('#releasesPage').inner_text());self.assertEqual(self.page.evaluate("localStorage.getItem('reaglio.releaseSeen.v1')"),'1.0.0.1');self.page.evaluate('initReleaseNotice()');self.assertFalse(self.page.locator('#releaseNotice').is_visible());self.page.locator('#menuToggle').click();self.page.locator('.navbtn[data-page=learn]').click();self.assertIn('研究支援アプリケーションである',self.page.locator('#learnPage').inner_text());self.assertIn('溶質の質量は変わらない',self.page.locator('#learnPage').inner_text());self.assertEqual(self.page.locator('#sidebar .navlabel').first.evaluate('e=>getComputedStyle(e).fontSize'),'13px');self.page.locator('#menuToggle').click();self.page.locator('.navbtn[data-page=mix]').click();self.page.locator('#reportQuickOpen').click();self.page.locator('#pdfHelp summary').click();self.assertIn('iPhone',self.page.locator('#pdfHelp').inner_text())
+  self.assertTrue(self.page.locator('#releaseNotice').is_visible());self.page.locator('#releaseDetails').click();self.assertTrue(self.page.locator('#releasesPage').is_visible());self.assertEqual(self.page.locator('#releasesPage .releaseEntry').count(),3);self.assertIn('Ver. 1.0.0.2',self.page.locator('#releasesPage').inner_text());self.assertNotIn('Ver. 0.',self.page.locator('#releasesPage').inner_text());self.assertEqual(self.page.evaluate("localStorage.getItem('reaglio.releaseSeen.v1')"),'1.0.0.2');self.page.evaluate('initReleaseNotice()');self.assertFalse(self.page.locator('#releaseNotice').is_visible());self.page.locator('#menuToggle').click();self.page.locator('.navbtn[data-page=learn]').click();self.assertIn('研究支援アプリケーションである',self.page.locator('#learnPage').inner_text());self.assertIn('溶質の質量は変わらない',self.page.locator('#learnPage').inner_text());self.assertEqual(self.page.locator('#sidebar .navlabel').first.evaluate('e=>getComputedStyle(e).fontSize'),'13px');self.page.locator('#menuToggle').click();self.page.locator('.navbtn[data-page=mix]').click();self.page.locator('#reportQuickOpen').click();self.page.locator('#pdfHelp summary').click();self.assertIn('iPhone',self.page.locator('#pdfHelp').inner_text())
+ def test_alignment_and_action_wrap_1002(self):
+  self.page.locator('#releaseDismiss').click()
+  for width in [320,375,390,430,1024]:
+   self.page.set_viewport_size({'width':width,'height':844})
+   self.assertEqual(self.page.locator('input[type=number]').first.evaluate('e=>getComputedStyle(e).textAlign'),'center')
+   for cell in self.page.locator('#results .scroll tr > :nth-child(2)').all():
+    self.assertEqual(cell.evaluate('e=>getComputedStyle(e).textAlign'),'center')
+   for id in ['copy','csv','tplQuickSave','historyQuickSave','reportQuickOpen']:
+    b=self.page.locator('#'+id)
+    self.assertEqual(b.evaluate('e=>getComputedStyle(e).whiteSpace'),'nowrap')
+    self.assertTrue(b.evaluate('e=>e.scrollWidth<=e.clientWidth+1'),id+' at '+str(width))
+   self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth<=innerWidth+1'))
  def test_report_layout_and_reserve_0903(self):
   self.assertIn('今回の調製に使用せず残しておく母液量',self.page.locator('.reserveHelp').first.inner_text())
   self.page.locator('#reportQuickOpen').click()
