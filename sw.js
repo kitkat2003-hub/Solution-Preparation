@@ -1,4 +1,4 @@
-const CACHE='solutionlab-0991';
+const CACHE='solutionlab-100';
 const FILES=['./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png','./apple-touch-icon.png','./favicon.png'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES.map(p=>new Request(new URL(p,self.location.href),{cache:'reload',redirect:'error',referrerPolicy:'no-referrer'})))).then(()=>self.skipWaiting())));
 self.addEventListener('message',e=>{if(e.data?.type==='SKIP_WAITING')self.skipWaiting()});
