@@ -1,0 +1,61 @@
+name: Test and deploy Solution Lab
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: solutionlab-pages
+  cancel-in-progress: false
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install playwright==1.51.0
+      - run: python -m playwright install --with-deps chromium
+      - run: python tests/browser_test.py
+      - run: |
+          mkdir site
+          cp index.html sw.js manifest.webmanifest icon-192.png icon-512.png apple-touch-icon.png favicon.png site/
+      - name: Verify deployment files
+        run: |
+          python - <<'PY'
+          import ast
+          import re
+          from pathlib import Path
+          site = Path('site')
+          source = (site / 'sw.js').read_text(encoding='utf-8')
+          match = re.search(r'\bconst\s+FILES\s*=\s*(\[[^\]]*\])\s*;', source)
+          if not match:
+              raise SystemExit('Cannot locate Service Worker FILES list')
+          files = ast.literal_eval(match.group(1))
+          if not isinstance(files, list) or not files or not all(isinstance(p, str) for p in files):
+              raise SystemExit('Invalid Service Worker FILES list')
+          for name in files:
+              path = (site / name).resolve()
+              if not path.is_relative_to(site.resolve()) or not path.is_file() or path.stat().st_size == 0:
+                  raise SystemExit(f'Missing or invalid deployment file: {name}')
+              print(f'OK: {name}')
+          PY
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+  deploy:
+    needs: test
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy tested site
+        id: deployment
+        uses: actions/deploy-pages@v4
