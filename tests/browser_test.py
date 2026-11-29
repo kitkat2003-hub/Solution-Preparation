@@ -120,9 +120,9 @@ class Tests(unittest.TestCase):
   self.assertFalse(self.page.evaluate('Boolean(window.injected)'))
   for url in [self.url+'?canary=PRIVATE','https://example.invalid/PRIVATE']:
    self.assertTrue(self.page.evaluate('(url)=>fetch(url).then(()=>false,()=>true)',url))
-  self.page.wait_for_function("violations.includes('connect-src') && violations.some(v=>v.startsWith('script-src'))")
+  self.page.wait_for_function("() => violations.includes('connect-src') && violations.some(v=>v.startsWith('script-src'))")
   self.page.evaluate("()=>{const f=document.createElement('form');f.action='https://example.invalid/';document.body.append(f);f.submit()}")
-  self.page.wait_for_function("violations.includes('form-action')")
+  self.page.wait_for_function("() => violations.includes('form-action')")
  def test_template_ui(self):
   self.fill('materials.0.name','CANARY_TEMPLATE_A');self.fill('materials.0.available',800);self.fill('materials.0.keep',100);self.fill('samples.0.v',321)
   self.page.locator('#tplQuickSave').click();self.page.locator('#tplName').fill('Template A');self.page.locator('#tplNote').fill('Note A');self.page.locator('#tplFavorite').check();self.page.locator('#tplForm button[type="submit"]').click();self.assertIn('Template A',self.page.locator('#tplList').inner_text());self.page.locator('#tplSearch').fill('CANARY_TEMPLATE_A');self.assertIn('Template A',self.page.locator('#tplList').inner_text());self.page.locator('[data-tpl-action="edit"]').click();self.page.locator('#tplName').fill('Renamed');self.page.locator('#tplForm button[type="submit"]').click();self.assertIn('Renamed',self.page.locator('#tplList').inner_text());self.page.locator('[data-tpl-action="duplicate"]').click();self.assertEqual(self.page.evaluate('templates.length'),2);self.page.on('dialog',lambda d:d.accept());self.page.locator('[data-tpl-action="delete"]').last.click();self.assertEqual(self.page.evaluate('templates.length'),1);self.page.locator('[data-tpl-action="load"]').click();self.assertTrue(self.page.locator('#mixPage').is_visible());self.assertEqual(self.page.evaluate('[state.materials[0].available,state.materials[0].keep,state.samples[0].v]'),['','0','321']);self.assertTrue(self.page.locator('#copy').is_disabled())
