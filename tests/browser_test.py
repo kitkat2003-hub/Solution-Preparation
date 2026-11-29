@@ -22,7 +22,7 @@ class Tests(unittest.TestCase):
  def add(self):
   self.page.locator('#addMaterial').click();i=self.page.locator('#materials > .item').count()-1;self.fill(f'materials.{i}.available',500);return i
  def test_release_and_guide_0901(self):
-  self.assertTrue(self.page.locator('#releaseNotice').is_visible());self.page.locator('#releaseDetails').click();self.assertTrue(self.page.locator('#releasesPage').is_visible());self.assertEqual(self.page.locator('#releasesPage .releaseEntry').count(),1);self.assertIn('Ver. 1.0.0',self.page.locator('#releasesPage').inner_text());self.assertNotIn('Ver. 0.',self.page.locator('#releasesPage').inner_text());self.assertEqual(self.page.evaluate("localStorage.getItem('reaglio.releaseSeen.v1')"),'1.0.0');self.page.evaluate('initReleaseNotice()');self.assertFalse(self.page.locator('#releaseNotice').is_visible());self.page.locator('#menuToggle').click();self.page.locator('.navbtn[data-page=learn]').click();self.assertIn('研究支援アプリケーションである',self.page.locator('#learnPage').inner_text());self.assertIn('溶質の質量は変わらない',self.page.locator('#learnPage').inner_text());self.assertEqual(self.page.locator('#sidebar .navlabel').first.evaluate('e=>getComputedStyle(e).fontSize'),'13px');self.page.locator('#menuToggle').click();self.page.locator('.navbtn[data-page=mix]').click();self.page.locator('#reportQuickOpen').click();self.page.locator('#pdfHelp summary').click();self.assertIn('iPhone',self.page.locator('#pdfHelp').inner_text())
+  self.assertTrue(self.page.locator('#releaseNotice').is_visible());self.page.locator('#releaseDetails').click();self.assertTrue(self.page.locator('#releasesPage').is_visible());self.assertEqual(self.page.locator('#releasesPage .releaseEntry').count(),2);self.assertIn('Ver. 1.0.0.1',self.page.locator('#releasesPage').inner_text());self.assertNotIn('Ver. 0.',self.page.locator('#releasesPage').inner_text());self.assertEqual(self.page.evaluate("localStorage.getItem('reaglio.releaseSeen.v1')"),'1.0.0.1');self.page.evaluate('initReleaseNotice()');self.assertFalse(self.page.locator('#releaseNotice').is_visible());self.page.locator('#menuToggle').click();self.page.locator('.navbtn[data-page=learn]').click();self.assertIn('研究支援アプリケーションである',self.page.locator('#learnPage').inner_text());self.assertIn('溶質の質量は変わらない',self.page.locator('#learnPage').inner_text());self.assertEqual(self.page.locator('#sidebar .navlabel').first.evaluate('e=>getComputedStyle(e).fontSize'),'13px');self.page.locator('#menuToggle').click();self.page.locator('.navbtn[data-page=mix]').click();self.page.locator('#reportQuickOpen').click();self.page.locator('#pdfHelp summary').click();self.assertIn('iPhone',self.page.locator('#pdfHelp').inner_text())
  def test_report_layout_and_reserve_0903(self):
   self.assertIn('今回の調製に使用せず残しておく母液量',self.page.locator('.reserveHelp').first.inner_text())
   self.page.locator('#reportQuickOpen').click()
@@ -94,6 +94,19 @@ class Tests(unittest.TestCase):
  def test_offline(self):
   if self.inline:self.skipTest('URL navigation blocked; service worker test requires HTTP')
   self.page.evaluate('navigator.serviceWorker.ready');self.page.wait_for_function('!!navigator.serviceWorker.controller');self.ctx.set_offline(True);self.page.reload();self.assertIn('400',self.out());self.fill('samples.0.v',200);self.assertIn('200',self.out());self.settings();self.page.locator('#checkUpdate').click();self.assertIn('オフライン',self.page.locator('#updateStatus').inner_text())
+ def test_cache_recovery(self):
+  if self.inline:self.skipTest('Requires HTTP and real service worker')
+  self.page.evaluate('navigator.serviceWorker.ready');self.page.wait_for_function('()=>!!navigator.serviceWorker.controller')
+  self.fill('samples.0.v',321)
+  cache=re.search(r"const CACHE='([^']+)'",(ROOT/'sw.js').read_text()).group(1)
+  self.assertTrue(self.page.evaluate("async name=>(await caches.open(name)).delete(new URL('index.html',location.href).href)",cache))
+  self.page.reload();expect(self.page.locator('[data-path="samples.0.v"]')).to_have_value('321')
+  self.assertTrue(self.page.evaluate("async name=>!!(await (await caches.open(name)).match(new URL('index.html',location.href).href))",cache))
+  self.ctx.set_offline(True);self.page.reload();expect(self.page.locator('[data-path="samples.0.v"]')).to_have_value('321')
+ def test_navigation_query_offline(self):
+  if self.inline:self.skipTest('Requires HTTP and real service worker')
+  self.page.evaluate('navigator.serviceWorker.ready');self.page.wait_for_function('()=>!!navigator.serviceWorker.controller')
+  self.ctx.set_offline(True);self.page.goto(self.url+'index.html?test=synthetic');self.assertIn('400',self.out())
  def test_update(self):
   if self.inline:self.skipTest('Service worker update requires HTTP')
   self.page.evaluate('navigator.serviceWorker.ready');self.page.wait_for_function('()=>!!navigator.serviceWorker.controller');self.fill('samples.0.v',321)
