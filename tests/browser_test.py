@@ -22,7 +22,22 @@ class Tests(unittest.TestCase):
  def add(self):
   self.page.locator('#addMaterial').click();i=self.page.locator('#materials > .item').count()-1;self.fill(f'materials.{i}.available',500);return i
  def test_release_and_guide_0901(self):
-  self.assertTrue(self.page.locator('#releaseNotice').is_visible());self.page.locator('#releaseDetails').click();self.assertTrue(self.page.locator('#releasesPage').is_visible());self.assertEqual(self.page.locator('#releasesPage .releaseEntry').count(),5);self.assertIn('Ver. 1.0.1',self.page.locator('#releasesPage').inner_text());self.assertNotIn('Ver. 0.',self.page.locator('#releasesPage').inner_text());self.assertEqual(self.page.evaluate("localStorage.getItem('reaglio.releaseSeen.v1')"),'1.0.1');self.page.evaluate('initReleaseNotice()');self.assertFalse(self.page.locator('#releaseNotice').is_visible());self.page.locator('#menuToggle').click();self.page.locator('.navbtn[data-page=learn]').click();self.page.locator('#learnGuide .learnTopic').last.locator('summary').click();self.assertIn('研究支援アプリケーションです',self.page.locator('#learnPage').inner_text());self.page.locator('#learnTheoryTab').click();self.page.locator('#learnTheory .learnTopic').nth(1).locator('summary').click();self.assertIn('溶質の質量は変わらない',self.page.locator('#learnPage').inner_text());self.assertEqual(self.page.locator('#sidebar .navlabel').first.evaluate('e=>getComputedStyle(e).fontSize'),'13px');self.page.locator('#menuToggle').click();self.page.locator('.navbtn[data-page=mix]').click();self.page.locator('#reportQuickOpen').click();self.page.locator('#pdfHelp summary').click();self.assertIn('iPhone',self.page.locator('#pdfHelp').inner_text())
+  self.assertTrue(self.page.locator('#releaseNotice').is_visible());self.page.locator('#releaseDetails').click();self.assertTrue(self.page.locator('#releasesPage').is_visible());self.assertEqual(self.page.locator('#releasesPage .releaseEntry').count(),6);self.assertIn('Ver. 1.0.1.1',self.page.locator('#releasesPage').inner_text());self.assertNotIn('Ver. 0.',self.page.locator('#releasesPage').inner_text());self.assertEqual(self.page.evaluate("localStorage.getItem('reaglio.releaseSeen.v1')"),'1.0.1.1');self.page.evaluate('initReleaseNotice()');self.assertFalse(self.page.locator('#releaseNotice').is_visible());self.page.locator('#menuToggle').click();self.page.locator('.navbtn[data-page=learn]').click();self.page.locator('#learnGuide .learnTopic').last.locator('summary').click();self.assertIn('研究支援アプリケーションです',self.page.locator('#learnPage').inner_text());self.page.locator('#learnTheoryTab').click();self.page.locator('#learnTheory .learnTopic').nth(1).locator('summary').click();self.assertIn('溶質の質量は変わらない',self.page.locator('#learnPage').inner_text());self.assertEqual(self.page.locator('#sidebar .navlabel').first.evaluate('e=>getComputedStyle(e).fontSize'),'13px');self.page.locator('#menuToggle').click();self.page.locator('.navbtn[data-page=mix]').click();self.page.locator('#reportQuickOpen').click();self.page.locator('#pdfHelp summary').click();self.assertIn('iPhone',self.page.locator('#pdfHelp').inner_text())
+ def test_visual_refinement_1011(self):
+  self.page.locator('#releaseDismiss').click()
+  self.assertIn('溶液調整アプリ',self.page.title())
+  self.fill('materials.0.available',500)
+  self.page.locator('[data-fold="materials:0"]').click()
+  self.assertIn('手持ち 500 μL',self.page.locator('#materials .itemHead small').first.inner_text())
+  self.page.locator('#toggle').click();self.page.locator('#viewCards').click()
+  self.assertTrue(self.page.locator('.stockBar').first.is_visible())
+  self.page.locator('#collapseDone').check();self.page.locator('[data-done="0"]').check()
+  self.assertFalse(self.page.locator('.sampleResult dl').first.is_visible())
+  self.page.locator('[data-done="0"]').uncheck();self.assertTrue(self.page.locator('.sampleResult dl').first.is_visible())
+  self.assertTrue(self.page.locator('.resultStep').first.is_visible())
+  for theme in ['light','dark']:
+   self.page.evaluate("t=>{appearance=t;applyTheme()}",theme)
+   self.assertGreaterEqual(int(self.page.locator('.sampleResult dt').first.evaluate('e=>getComputedStyle(e).fontWeight')),600)
  def test_alignment_and_action_wrap_1002(self):
   self.page.locator('#releaseDismiss').click()
   for width in [320,375,390,430,1024]:
